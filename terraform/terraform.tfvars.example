@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars and adjust. (terraform.tfvars is git-ignored.)
+region       = "us-east-1"
+project      = "feedback"
+environments = ["dev", "prod"]
+
+# From `terraform -chdir=terraform/bootstrap output backend_hcl`
+state_bucket     = "feedback-tfstate-050752638165"
+state_lock_table = "feedback-tfstate-lock"
+
+# Cheapest reasonable demo: 2 spot t3.medium nodes (~$1/day) + EKS control plane ($2.40/day) + NAT (~$1.10/day).
+node_capacity_type  = "SPOT"
+node_instance_types = ["t3.medium", "t3a.medium"]
+node_count          = { desired = 2, min = 1, max = 3 }
+
+domain_name = "tesfalexnew.com" # set "" if you have no Route 53 zone
+github_repo = "neway-aragaw/feedback_project"

@@ -1,0 +1,16 @@
+.form-wrapper { width:100%; max-width:520px; }
+.form-wrapper h2 { text-align:center; margin-top:0; }
+.feedback-form { background:#fff; padding:2rem; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,.08); display:flex; flex-direction:column; }
+.feedback-form label, .feedback-form .label { font-weight:600; font-size:.9rem; margin:.8rem 0 .3rem; }
+.feedback-form input, .feedback-form select, .feedback-form textarea { width:100%; padding:.65rem; border:1px solid var(--line); border-radius:8px; font:inherit; }
+.feedback-form textarea { min-height:110px; resize:vertical; }
+.feedback-form input:focus, .feedback-form select:focus, .feedback-form textarea:focus { outline:2px solid var(--blue); border-color:transparent; }
+.char-count { text-align:right; font-size:.8rem; color:var(--mute); margin-top:.2rem; }
+.field-error { color:var(--bad); font-size:.85rem; margin-top:.25rem; }
+.feedback-form button { margin-top:1rem; padding:.75rem; border:0; border-radius:8px; background:var(--blue); color:#fff; font-weight:600; cursor:pointer; }
+.feedback-form button:hover { background:var(--blue-d); }
+.feedback-form button:disabled { opacity:.6; cursor:wait; }
+.feedback-form .view-feedback-button { background:#fff; color:var(--blue); border:1px solid var(--blue); margin-top:.5rem; }
+.status-message { margin-top:1rem; padding:.7rem; border-radius:8px; text-align:center; }
+.status-message.ok { background:#dcfce7; color:var(--ok); }
+.status-message.error { background:#fee2e2; color:var(--bad); }

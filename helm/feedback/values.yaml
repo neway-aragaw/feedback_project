@@ -1,0 +1,91 @@
+# Defaults shared by every environment. values-dev.yaml / values-prod.yaml / values-local.yaml override them.
+
+nameOverride: ""
+environment: dev
+
+# Registry prefix for both images, e.g. 050752638165.dkr.ecr.us-east-1.amazonaws.com. Empty = local images.
+imageRegistry: ""
+
+backend:
+  image:
+    repository: feedback-backend
+    tag: latest # CI replaces this with the git commit SHA in values-<env>.yaml
+    pullPolicy: IfNotPresent
+  replicas: 2
+  port: 5000
+  logLevel: info
+  awsRegion: us-east-1
+  tableName: feedback
+  extraEnv: []
+  serviceAccount:
+    create: true
+    # IAM role the pod assumes for DynamoDB access (IRSA). Set per environment from Terraform's output.
+    roleArn: ""
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits: { memory: 256Mi }
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+  pdb:
+    enabled: true
+    minAvailable: 1
+
+frontend:
+  image:
+    repository: feedback-frontend
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicas: 2
+  port: 8080
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { memory: 128Mi }
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 4
+    targetCPUUtilizationPercentage: 75
+  pdb:
+    enabled: true
+    minAvailable: 1
+
+ingress:
+  enabled: true
+  className: nginx
+  host: feedback.example.com
+  annotations: {}
+  tls:
+    enabled: false
+    secretName: feedback-tls
+    # cert-manager ClusterIssuer that issues the certificate (see platform/cluster-issuer).
+    clusterIssuer: letsencrypt-prod
+
+# Runs DynamoDB Local inside the cluster. Only for the local kind demo.
+dynamodbLocal:
+  enabled: false
+  image: amazon/dynamodb-local:2.5.3
+
+monitoring:
+  enabled: true
+  # kube-prometheus-stack only picks up ServiceMonitors/PrometheusRules with this label.
+  selectorLabels:
+    release: kube-prometheus-stack
+  scrapeInterval: 15s
+  dashboard: true
+
+networkPolicy:
+  enabled: true
+  ingressControllerNamespace: ingress-nginx
+  monitoringNamespace: monitoring
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile: { type: RuntimeDefault }
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: { drop: [ALL] }

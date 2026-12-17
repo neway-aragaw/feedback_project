@@ -1,0 +1,37 @@
+{{- if .Values.ingress.enabled }}
+{{- $tls := .Values.ingress.tls -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "feedback.fullname" . }}
+  labels:
+    {{- include "feedback.labels" . | nindent 4 }}
+  annotations:
+    {{- if $tls.enabled }}
+    cert-manager.io/cluster-issuer: {{ $tls.clusterIssuer }}
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    {{- end }}
+    nginx.ingress.kubernetes.io/proxy-body-size: 16k
+    {{- with .Values.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- if $tls.enabled }}
+  tls:
+    - hosts: [{{ .Values.ingress.host | quote }}]
+      secretName: {{ $tls.secretName }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+          # Everything goes to the frontend; its Nginx serves the app and forwards /api to the backend.
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "feedback.frontendName" . }}
+                port:
+                  name: http
+{{- end }}

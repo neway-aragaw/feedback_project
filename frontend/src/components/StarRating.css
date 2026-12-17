@@ -1,0 +1,5 @@
+.star-rating { display:flex; gap:.2rem; }
+.star-rating .star { font-size:1.6rem; line-height:1; color:#d1d5db; background:none; border:0; padding:0 .1rem; cursor:pointer; margin:0; }
+.star-rating .star.filled { color:var(--star); }
+.star-rating.readonly .star { font-size:1.1rem; cursor:default; }
+.star-rating button.star:focus-visible { outline:2px solid var(--blue); border-radius:4px; }

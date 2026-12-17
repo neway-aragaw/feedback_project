@@ -1,0 +1,81 @@
+{{- if include "feedback.monitoringOn" . }}
+{{- $backend := include "feedback.backendName" . -}}
+{{- $sel := printf "job=%q,namespace=%q" $backend .Release.Namespace -}}
+# Prometheus Operator: scrape the backend's /metrics endpoint.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $backend }}
+  labels:
+    {{- include "feedback.labels" . | nindent 4 }}
+    {{- toYaml .Values.monitoring.selectorLabels | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "feedback.selectorLabels" (dict "ctx" . "component" "backend") | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.monitoring.scrapeInterval }}
+---
+# Alerts, routed by Alertmanager.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $backend }}
+  labels:
+    {{- include "feedback.labels" . | nindent 4 }}
+    {{- toYaml .Values.monitoring.selectorLabels | nindent 4 }}
+spec:
+  groups:
+    - name: feedback-{{ .Values.environment }}
+      rules:
+        - alert: FeedbackBackendDown
+          expr: absent(up{ {{- $sel -}} } == 1)
+          for: 2m
+          labels: { severity: critical, environment: {{ .Values.environment }} }
+          annotations:
+            summary: Feedback backend ({{ .Values.environment }}) has no healthy pods being scraped
+        - alert: FeedbackHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{ {{- $sel -}} ,status=~"5.."}[5m]))
+              / clamp_min(sum(rate(http_requests_total{ {{- $sel -}} }[5m])), 1e-9) > 0.05
+          for: 5m
+          labels: { severity: warning, environment: {{ .Values.environment }} }
+          annotations:
+            summary: More than 5% of API requests are failing ({{ .Values.environment }})
+            description: '5xx error rate is {{ "{{" }} $value | humanizePercentage {{ "}}" }}.'
+        - alert: FeedbackSlowResponses
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{ {{- $sel -}} }[5m]))) > 1
+          for: 10m
+          labels: { severity: warning, environment: {{ .Values.environment }} }
+          annotations:
+            summary: API p95 latency is above 1 second ({{ .Values.environment }})
+        - alert: FeedbackDatabaseErrors
+          expr: sum(increase(feedback_db_errors_total{ {{- $sel -}} }[10m])) > 0
+          labels: { severity: warning, environment: {{ .Values.environment }} }
+          annotations:
+            summary: The backend could not read or write DynamoDB ({{ .Values.environment }})
+        - alert: FeedbackPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace={{ .Release.Namespace | quote }}}[15m]) > 2
+          labels: { severity: warning, environment: {{ .Values.environment }} }
+          annotations:
+            summary: '{{ "{{" }} $labels.pod {{ "}}" }} restarted more than twice in 15 minutes'
+{{- end }}
+{{- if and .Values.monitoring.enabled .Values.monitoring.dashboard }}
+---
+# Grafana's sidecar loads every ConfigMap with this label as a dashboard.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "feedback.fullname" . }}-dashboard
+  labels:
+    {{- include "feedback.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+  annotations:
+    grafana_folder: Feedback
+data:
+  feedback-overview.json: |-
+{{ .Files.Get "dashboards/feedback-overview.json" | indent 4 }}
+{{- end }}

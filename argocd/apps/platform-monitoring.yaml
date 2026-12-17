@@ -1,0 +1,33 @@
+# Prometheus, Alertmanager, Grafana, node-exporter and kube-state-metrics.
+# Installed first (wave -3) because it brings the ServiceMonitor/PrometheusRule CRDs the other apps use.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kube-prometheus-stack # also the Helm release name → label release=kube-prometheus-stack
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 65.8.1
+      helm:
+        valueFiles:
+          - $values/platform/monitoring-values.yaml
+    - repoURL: https://github.com/neway-aragaw/feedback_project.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true # the CRDs are too large for client-side apply

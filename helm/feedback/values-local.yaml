@@ -1,0 +1,35 @@
+# Local kind cluster: images built on your laptop, DynamoDB Local in the cluster, no AWS.
+environment: local
+imageRegistry: ""
+
+backend:
+  image:
+    repository: feedback-backend
+    tag: local
+    pullPolicy: Never
+  tableName: feedback
+  extraEnv:
+    - { name: DYNAMO_ENDPOINT, value: "http://feedback-dynamodb:8000" }
+    - { name: AUTO_CREATE_TABLE, value: "true" }
+    - { name: AWS_ACCESS_KEY_ID, value: local }
+    - { name: AWS_SECRET_ACCESS_KEY, value: local }
+  autoscaling:
+    enabled: false # kind has no metrics-server by default
+  replicas: 1
+  pdb:
+    enabled: false
+
+frontend:
+  image:
+    repository: feedback-frontend
+    tag: local
+    pullPolicy: Never
+  replicas: 1
+  pdb:
+    enabled: false
+
+ingress:
+  host: feedback.localtest.me # resolves to 127.0.0.1 everywhere
+
+dynamodbLocal:
+  enabled: true

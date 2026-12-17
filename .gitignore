@@ -1,0 +1,24 @@
+# dependencies & builds
+**/node_modules/
+**/dist/
+**/build/
+**/coverage/
+
+# secrets & local config
+**/.env
+**/.env.*
+terraform/terraform.tfvars
+terraform/backend.hcl
+
+# terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+
+# editors / OS
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,49 @@
+# kube-prometheus-stack settings, used by Argo CD on EKS and by local/kind-up.sh.
+
+# Pick up every ServiceMonitor / PrometheusRule labelled release=kube-prometheus-stack, in any namespace.
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    retention: 7d
+    resources:
+      requests: { cpu: 200m, memory: 512Mi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 10Gi
+
+grafana:
+  # Demo password. For a real setup use an existing Secret: grafana.admin.existingSecret.
+  adminPassword: prom-operator
+  defaultDashboardsTimezone: browser
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: ALL # finds the Feedback dashboard ConfigMap shipped with the Helm chart
+      folderAnnotation: grafana_folder
+      provider:
+        foldersFromFilesStructure: true
+    datasources:
+      defaultDatasourceEnabled: true
+      uid: prometheus
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests: { cpu: 20m, memory: 64Mi }
+  # Example receiver: route alerts to Slack. Put the webhook in a Secret before enabling in a real cluster.
+  config:
+    route:
+      receiver: "null"
+      group_by: [alertname, namespace]
+      routes:
+        - receiver: "null"
+          matchers: [alertname = "Watchdog"]
+    receivers:
+      - name: "null"

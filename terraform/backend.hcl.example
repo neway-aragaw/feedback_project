@@ -1,0 +1,6 @@
+# Copy to backend.hcl (git-ignored) with the values printed by terraform/bootstrap.
+bucket         = "feedback-tfstate-050752638165"
+key            = "feedback/terraform.tfstate"
+region         = "us-east-1"
+dynamodb_table = "feedback-tfstate-lock"
+encrypt        = true

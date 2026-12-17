@@ -1,0 +1,52 @@
+# Infrastructure pipeline: every pull request that touches terraform/ gets a `terraform plan`
+# posted as a comment, so reviewers see exactly what will change in AWS before merging.
+# Applies are run by a person (make tf-plan && make tf-apply) — the CI role is read-only.
+name: Terraform plan
+
+on:
+  pull_request:
+    paths:
+      - terraform/**
+      - .github/workflows/terraform.yml
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    # Skipped until the AWS role exists (set the repo variable after the first apply).
+    if: vars.AWS_PLAN_ROLE_ARN != ''
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: terraform init
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="key=feedback/terraform.tfstate" \
+            -backend-config="region=us-east-1" \
+            -backend-config="dynamodb_table=feedback-tfstate-lock"
+      - name: terraform plan
+        id: plan
+        run: terraform plan -input=false -no-color -lock-timeout=60s -var="state_bucket=${{ vars.TF_STATE_BUCKET }}" | tee plan.txt
+      - name: Comment the plan on the pull request
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const plan = fs.readFileSync('terraform/plan.txt', 'utf8');
+            const summary = (plan.match(/Plan: .*|No changes\..*/) || ['(see log)'])[0];
+            const body = `### Terraform plan\n**${summary}**\n<details><summary>Full plan</summary>\n\n\`\`\`\n${plan.slice(-60000)}\n\`\`\`\n</details>`;
+            await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });

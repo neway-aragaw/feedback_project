@@ -1,0 +1,29 @@
+# Limits what the feedback apps may deploy and where (least privilege for GitOps).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: feedback
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  description: Feedback Collector application environments
+  sourceRepos:
+    - https://github.com/neway-aragaw/feedback_project.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: feedback-dev
+    - server: https://kubernetes.default.svc
+      namespace: feedback-prod
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - { group: "", kind: "*" }
+    - { group: apps, kind: "*" }
+    - { group: autoscaling, kind: "*" }
+    - { group: policy, kind: "*" }
+    - { group: networking.k8s.io, kind: "*" }
+    - { group: monitoring.coreos.com, kind: "*" }
+  orphanedResources:
+    warn: true

@@ -1,0 +1,37 @@
+# Dev: every commit to main that changes values-dev.yaml (new image SHA from CI) is deployed automatically.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: feedback-dev
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: feedback
+  source:
+    repoURL: https://github.com/neway-aragaw/feedback_project.git
+    targetRevision: main
+    path: helm/feedback
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-dev.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: feedback-dev
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }
+  # HPAs own the replica count; don't fight them.
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers: [/spec/replicas]

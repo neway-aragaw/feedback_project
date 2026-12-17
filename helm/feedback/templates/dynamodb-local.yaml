@@ -1,0 +1,43 @@
+{{- if .Values.dynamodbLocal.enabled }}
+# Local demo only: an in-memory DynamoDB inside the cluster. In AWS the real DynamoDB table is used.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "feedback.fullname" . }}-dynamodb
+  labels:
+    {{- include "feedback.labels" . | nindent 4 }}
+    {{- include "feedback.selectorLabels" (dict "ctx" . "component" "dynamodb") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "feedback.selectorLabels" (dict "ctx" . "component" "dynamodb") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "feedback.selectorLabels" (dict "ctx" . "component" "dynamodb") | nindent 8 }}
+    spec:
+      containers:
+        - name: dynamodb
+          image: {{ .Values.dynamodbLocal.image }}
+          args: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-inMemory"]
+          ports:
+            - { name: http, containerPort: 8000 }
+          readinessProbe:
+            tcpSocket: { port: http }
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "feedback.fullname" . }}-dynamodb
+  labels:
+    {{- include "feedback.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "feedback.selectorLabels" (dict "ctx" . "component" "dynamodb") | nindent 4 }}
+  ports:
+    - { name: http, port: 8000, targetPort: http }
+{{- end }}

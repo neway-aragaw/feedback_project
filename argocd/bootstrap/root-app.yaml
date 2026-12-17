@@ -1,0 +1,23 @@
+# "App of apps": the only thing applied by hand. Argo CD then creates every Application in argocd/apps/
+# and keeps the whole cluster in sync with this Git repository.
+#   kubectl apply -n argocd -f argocd/bootstrap/root-app.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/neway-aragaw/feedback_project.git
+    targetRevision: main
+    path: argocd/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

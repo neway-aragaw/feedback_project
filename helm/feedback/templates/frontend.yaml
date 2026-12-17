@@ -1,0 +1,115 @@
+{{- $name := include "feedback.frontendName" . -}}
+{{- $f := .Values.frontend -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "feedback.labels" . | nindent 4 }}
+    {{- include "feedback.selectorLabels" (dict "ctx" . "component" "frontend") | nindent 4 }}
+spec:
+  {{- if not $f.autoscaling.enabled }}
+  replicas: {{ $f.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      {{- include "feedback.selectorLabels" (dict "ctx" . "component" "frontend") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "feedback.labels" . | nindent 8 }}
+        {{- include "feedback.selectorLabels" (dict "ctx" . "component" "frontend") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "feedback.selectorLabels" (dict "ctx" . "component" "frontend") | nindent 14 }}
+      containers:
+        - name: frontend
+          image: {{ include "feedback.image" (dict "ctx" . "image" $f.image) }}
+          imagePullPolicy: {{ $f.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $f.port }}
+          env:
+            # Nginx forwards /api/* here (cluster-internal Service DNS name).
+            - name: BACKEND_URL
+              value: "http://{{ include "feedback.backendName" . }}:{{ .Values.backend.port }}"
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          resources:
+            {{- toYaml $f.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            # Nginx writes its rendered config, pid and cache here; the rest of the filesystem stays read-only.
+            - { name: tmp, mountPath: /tmp }
+            - { name: nginx-conf, mountPath: /etc/nginx/conf.d }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+        - { name: nginx-conf, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "feedback.labels" . | nindent 4 }}
+    {{- include "feedback.selectorLabels" (dict "ctx" . "component" "frontend") | nindent 4 }}
+spec:
+  type: ClusterIP # traffic arrives through the Ingress, not a per-service load balancer
+  selector:
+    {{- include "feedback.selectorLabels" (dict "ctx" . "component" "frontend") | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+{{- if $f.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "feedback.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $name }}
+  minReplicas: {{ $f.autoscaling.minReplicas }}
+  maxReplicas: {{ $f.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: {{ $f.autoscaling.targetCPUUtilizationPercentage }} }
+{{- end }}
+{{- if $f.pdb.enabled }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "feedback.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ $f.pdb.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "feedback.selectorLabels" (dict "ctx" . "component" "frontend") | nindent 6 }}
+{{- end }}

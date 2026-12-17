@@ -1,0 +1,38 @@
+# Same alerts as the Helm chart's PrometheusRule, for the local stack.
+groups:
+  - name: feedback-backend
+    rules:
+      - alert: FeedbackBackendDown
+        expr: up{job="feedback-backend"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: Feedback backend is not responding to Prometheus
+          description: "{{ $labels.instance }} has been down for more than 1 minute."
+
+      - alert: FeedbackHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="feedback-backend",status=~"5.."}[5m]))
+            / clamp_min(sum(rate(http_requests_total{job="feedback-backend"}[5m])), 1e-9) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: More than 5% of API requests are failing
+          description: "5xx error rate is {{ $value | humanizePercentage }}."
+
+      - alert: FeedbackSlowResponses
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="feedback-backend"}[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: API p95 latency is above 1 second
+          description: "p95 latency is {{ $value | humanizeDuration }}."
+
+      - alert: FeedbackDatabaseErrors
+        expr: sum(increase(feedback_db_errors_total{job="feedback-backend"}[10m])) > 0
+        for: 0m
+        labels: { severity: warning }
+        annotations:
+          summary: The backend could not read or write DynamoDB
+          description: "{{ $value }} database errors in the last 10 minutes."

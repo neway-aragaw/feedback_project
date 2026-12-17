@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "feedback chart values",
+  "type": "object",
+  "required": ["environment", "backend", "frontend", "ingress"],
+  "properties": {
+    "environment": { "type": "string", "enum": ["local", "dev", "staging", "prod"] },
+    "imageRegistry": { "type": "string" },
+    "backend": {
+      "type": "object",
+      "required": ["image", "port", "tableName"],
+      "properties": {
+        "image": { "$ref": "#/definitions/image" },
+        "replicas": { "type": "integer", "minimum": 1 },
+        "port": { "type": "integer" },
+        "tableName": { "type": "string", "minLength": 1 },
+        "logLevel": { "type": "string", "enum": ["trace", "debug", "info", "warn", "error", "fatal"] },
+        "serviceAccount": {
+          "type": "object",
+          "properties": { "roleArn": { "type": "string", "pattern": "^(|arn:aws:iam::[0-9]{12}:role/.+)$" } }
+        }
+      }
+    },
+    "frontend": {
+      "type": "object",
+      "required": ["image", "port"],
+      "properties": { "image": { "$ref": "#/definitions/image" }, "replicas": { "type": "integer", "minimum": 1 } }
+    },
+    "ingress": {
+      "type": "object",
+      "properties": { "host": { "type": "string", "minLength": 1 } }
+    }
+  },
+  "definitions": {
+    "image": {
+      "type": "object",
+      "required": ["repository", "tag"],
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": { "type": ["string", "number"] },
+        "pullPolicy": { "type": "string", "enum": ["Always", "IfNotPresent", "Never"] }
+      }
+    }
+  }
+}

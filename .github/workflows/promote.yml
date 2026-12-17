@@ -1,0 +1,54 @@
+# Promote to production: copies the exact image tags running in dev into values-prod.yaml
+# and opens a pull request. Merge = approved release; then sync feedback-prod in Argo CD.
+# The same image that passed dev goes to prod — nothing is rebuilt.
+name: Promote to prod
+
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: What is in this release?
+        required: true
+        default: Routine release
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Copy dev tags to prod
+        id: tags
+        run: |
+          BACKEND=$(yq '.backend.image.tag' helm/feedback/values-dev.yaml)
+          FRONTEND=$(yq '.frontend.image.tag' helm/feedback/values-dev.yaml)
+          PREV=$(yq '.backend.image.tag' helm/feedback/values-prod.yaml)
+          if [ "$BACKEND" = "latest" ]; then echo "::error::dev has not received a CD release yet"; exit 1; fi
+          export BACKEND FRONTEND
+          yq -i '.backend.image.tag = strenv(BACKEND) | .frontend.image.tag = strenv(FRONTEND)' helm/feedback/values-prod.yaml
+          echo "backend=$BACKEND"   >> "$GITHUB_OUTPUT"
+          echo "frontend=$FRONTEND" >> "$GITHUB_OUTPUT"
+          echo "previous=$PREV"     >> "$GITHUB_OUTPUT"
+
+      - name: Open the release pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: release/prod-${{ steps.tags.outputs.backend }}
+          commit-message: "release(prod): feedback ${{ steps.tags.outputs.backend }}"
+          title: "🚀 Release ${{ steps.tags.outputs.backend }} to production"
+          labels: release
+          body: |
+            **Reason:** ${{ github.event.inputs.reason }}
+
+            | | Image tag |
+            |---|---|
+            | backend | `${{ steps.tags.outputs.backend }}` |
+            | frontend | `${{ steps.tags.outputs.frontend }}` |
+            | previous prod | `${{ steps.tags.outputs.previous }}` |
+
+            These images already run in **dev**. After merging, sync `feedback-prod` in Argo CD.
+            **Rollback:** revert this PR and sync again.

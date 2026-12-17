@@ -1,0 +1,138 @@
+{{- $name := include "feedback.backendName" . -}}
+{{- $b := .Values.backend -}}
+{{- if $b.serviceAccount.create }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "feedback.labels" . | nindent 4 }}
+  {{- with $b.serviceAccount.roleArn }}
+  annotations:
+    # IRSA: pods using this account get temporary AWS credentials for this IAM role.
+    eks.amazonaws.com/role-arn: {{ . }}
+  {{- end }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "feedback.labels" . | nindent 4 }}
+    {{- include "feedback.selectorLabels" (dict "ctx" . "component" "backend") | nindent 4 }}
+spec:
+  {{- if not $b.autoscaling.enabled }}
+  replicas: {{ $b.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      {{- include "feedback.selectorLabels" (dict "ctx" . "component" "backend") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "feedback.labels" . | nindent 8 }}
+        {{- include "feedback.selectorLabels" (dict "ctx" . "component" "backend") | nindent 8 }}
+    spec:
+      serviceAccountName: {{ if $b.serviceAccount.create }}{{ $name }}{{ else }}default{{ end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: 30
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "feedback.selectorLabels" (dict "ctx" . "component" "backend") | nindent 14 }}
+      containers:
+        - name: backend
+          image: {{ include "feedback.image" (dict "ctx" . "image" $b.image) }}
+          imagePullPolicy: {{ $b.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $b.port }}
+          env:
+            - { name: PORT, value: {{ $b.port | quote }} }
+            - { name: LOG_LEVEL, value: {{ $b.logLevel | quote }} }
+            - { name: AWS_REGION, value: {{ $b.awsRegion | quote }} }
+            - { name: DYNAMO_TABLE, value: {{ $b.tableName | quote }} }
+            - { name: APP_VERSION, value: {{ $b.image.tag | toString | quote }} }
+            {{- with $b.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            failureThreshold: 3
+          resources:
+            {{- toYaml $b.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "feedback.labels" . | nindent 4 }}
+    {{- include "feedback.selectorLabels" (dict "ctx" . "component" "backend") | nindent 4 }}
+spec:
+  type: ClusterIP # internal only: the browser reaches the API through the frontend's /api proxy
+  selector:
+    {{- include "feedback.selectorLabels" (dict "ctx" . "component" "backend") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $b.port }}
+      targetPort: http
+{{- if $b.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "feedback.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $name }}
+  minReplicas: {{ $b.autoscaling.minReplicas }}
+  maxReplicas: {{ $b.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: {{ $b.autoscaling.targetCPUUtilizationPercentage }} }
+{{- end }}
+{{- if $b.pdb.enabled }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "feedback.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ $b.pdb.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "feedback.selectorLabels" (dict "ctx" . "component" "backend") | nindent 6 }}
+{{- end }}

@@ -1,0 +1,30 @@
+# Dev environment on EKS. Argo CD syncs it automatically on every commit to main.
+environment: dev
+imageRegistry: 050752638165.dkr.ecr.us-east-1.amazonaws.com
+
+backend:
+  image:
+    tag: latest # updated by the CD pipeline (git SHA)
+  tableName: feedback-dev
+  serviceAccount:
+    roleArn: arn:aws:iam::050752638165:role/feedback-dev-backend # terraform output backend_role_arns.dev
+  autoscaling:
+    minReplicas: 1
+    maxReplicas: 3
+  pdb:
+    enabled: false
+
+frontend:
+  image:
+    tag: latest # updated by the CD pipeline (git SHA)
+  replicas: 1
+  pdb:
+    enabled: false
+
+ingress:
+  host: dev.app.tesfalexnew.com
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: dev.app.tesfalexnew.com
+  tls:
+    enabled: true
+    secretName: feedback-dev-tls

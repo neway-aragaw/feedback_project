@@ -1,0 +1,16 @@
+# Accepted findings, each with a reason. Review when upgrading.
+
+# AVD-AWS-0040 / 0041: the EKS API endpoint is public so you can run kubectl from your laptop for the demo.
+# In a company setup, restrict cluster_endpoint_public_access_cidrs or use a VPN/private endpoint.
+AVD-AWS-0040
+AVD-AWS-0041
+
+# AVD-AWS-0104: worker nodes need outbound internet (pull images, reach AWS APIs) through the NAT gateway.
+AVD-AWS-0104
+
+# AVD-AWS-0057 / 0345: the external-dns IRSA policy lists hosted zones with "*" (AWS requires it for List* calls).
+AVD-AWS-0057
+AVD-AWS-0345
+
+# AVD-KSV-0014: the local-only DynamoDB Local demo container writes to its filesystem.
+AVD-KSV-0014

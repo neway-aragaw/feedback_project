@@ -1,0 +1,30 @@
+# Production on EKS. Image tags only change through the "Promote to prod" pull request,
+# and Argo CD waits for a manual sync.
+environment: prod
+imageRegistry: 050752638165.dkr.ecr.us-east-1.amazonaws.com
+
+backend:
+  image:
+    tag: latest # set by the promote workflow (same SHA that passed in dev)
+  tableName: feedback-prod
+  logLevel: warn
+  serviceAccount:
+    roleArn: arn:aws:iam::050752638165:role/feedback-prod-backend # terraform output backend_role_arns.prod
+  autoscaling:
+    minReplicas: 2
+    maxReplicas: 6
+
+frontend:
+  image:
+    tag: latest # set by the promote workflow
+  replicas: 2
+  autoscaling:
+    enabled: true
+
+ingress:
+  host: app.tesfalexnew.com
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: app.tesfalexnew.com
+  tls:
+    enabled: true
+    secretName: feedback-prod-tls

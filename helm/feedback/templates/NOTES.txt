@@ -1,0 +1,8 @@
+Feedback Collector ({{ .Values.environment }}) is deployed to namespace {{ .Release.Namespace }}.
+
+App URL: {{ if .Values.ingress.tls.enabled }}https{{ else }}http{{ end }}://{{ .Values.ingress.host }}
+
+Check it:
+  kubectl -n {{ .Release.Namespace }} get pods,svc,ingress,hpa
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "feedback.backendName" . }} -f
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "feedback.backendName" . }} 5000:{{ .Values.backend.port }}   # then: curl localhost:5000/metrics

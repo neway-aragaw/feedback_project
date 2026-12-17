@@ -1,0 +1,31 @@
+# Prod: no automatic sync. A release is a reviewed "Promote to prod" pull request,
+# then someone presses Sync in Argo CD (or runs `argocd app sync feedback-prod`).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: feedback-prod
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: feedback
+  source:
+    repoURL: https://github.com/neway-aragaw/feedback_project.git
+    targetRevision: main
+    path: helm/feedback
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-prod.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: feedback-prod
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers: [/spec/replicas]

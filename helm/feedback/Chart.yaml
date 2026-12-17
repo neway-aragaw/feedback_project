@@ -1,0 +1,10 @@
+apiVersion: v2
+name: feedback
+description: Feedback Collector — React frontend + Node.js API on DynamoDB, with autoscaling, network policies and Prometheus monitoring
+type: application
+version: 1.0.0
+appVersion: "2.0.0"
+keywords: [feedback, react, nodejs, dynamodb]
+maintainers:
+  - name: neway-aragaw
+    url: https://github.com/neway-aragaw/feedback_project
