@@ -20,7 +20,7 @@ resource "aws_iam_policy" "backend" {
 
 module "backend_irsa" {
   source   = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
-  version  = "~> 5.48"
+  version  = "~> 6.12"
   for_each = toset(var.environments)
 
   # Must match helm/feedback/values-<env>.yaml backend.serviceAccount.roleArn
@@ -38,7 +38,7 @@ module "backend_irsa" {
 
 module "ebs_csi_irsa" {
   source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
-  version = "~> 5.48"
+  version = "~> 6.12"
 
   role_name             = "${local.name}-ebs-csi"
   attach_ebs_csi_policy = true
@@ -57,7 +57,7 @@ data "aws_route53_zone" "main" {
 
 module "external_dns_irsa" {
   source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
-  version = "~> 5.48"
+  version = "~> 6.12"
   count   = var.domain_name == "" ? 0 : 1
 
   role_name                     = "${local.name}-external-dns"
