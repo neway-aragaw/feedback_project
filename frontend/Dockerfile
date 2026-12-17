@@ -11,7 +11,7 @@ ENV VITE_APP_VERSION=$APP_VERSION
 RUN npm run build
 
 # ---- runtime: Nginx running as a non-root user on port 8080 ----
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 # Where /api/ calls are forwarded. Docker Compose and Helm override this.
 ENV BACKEND_URL=http://backend:5000
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
