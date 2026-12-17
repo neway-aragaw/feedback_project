@@ -20,7 +20,7 @@ locals {
 # One NAT gateway (not one per AZ) keeps the demo bill down.
 module "vpc" {
   source  = "terraform-aws-modules/vpc/aws"
-  version = "~> 5.16"
+  version = "~> 6.9"
 
   name = "${local.name}-vpc"
   cidr = var.vpc_cidr
